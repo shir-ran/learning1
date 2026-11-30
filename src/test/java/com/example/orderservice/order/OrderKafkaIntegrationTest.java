@@ -22,6 +22,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -32,6 +33,7 @@ import java.util.concurrent.TimeoutException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -60,6 +62,9 @@ class OrderKafkaIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private OutboxRelay relay;
 
     @MockitoSpyBean
     private OrderCreatedListener listener;
@@ -197,7 +202,7 @@ class OrderKafkaIntegrationTest {
         )).hasToString("5");
 
         assertThat(properties.get(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG))
-                .hasToString("120000");
+                .hasToString("100000");
     }
 
     @Test
@@ -613,5 +618,82 @@ class OrderKafkaIntegrationTest {
 
         verify(publisher, never())
                 .publish(any(OrderCreated.class));
+    }
+
+    @Test
+    void republishesWhenMarkingPublishedFails(){
+        UUID orderId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        OrderCreated event = new OrderCreated(
+                eventId,
+                orderId,
+                "republish-test-customer",
+                new BigDecimal("99.90"),
+                Instant.now().minusSeconds(90)
+        );
+
+        // Spy on the OutboxEventRepository to simulate a failure when marking as published
+        doThrow(new IllegalStateException("Simulated failure after Kafka acknowledgement"))
+                .doCallRealMethod()
+                .when(outboxEventRepository)
+                .markAsPublished(eventId);
+
+        // Insert the event into the outbox
+        outboxEventRepository.insert(event);
+
+        jdbcTemplate.update(
+                "UPDATE outbox_event SET created_at = ? WHERE event_id = ?",
+                Timestamp.from(Instant.parse("2026-01-01T00:00:00Z")),
+                eventId
+        );
+
+        // Call the relay to publish the next pending event
+        assertThrows(RuntimeException.class, () -> relay.publishNextPendingEvent());
+
+        // Verify that the publish method was called
+        verify(publisher, times(1)).publish(any(OrderCreated.class));
+
+        // Verify that markAsPublished was called and returned 0, simulating a failure
+        verify(outboxEventRepository, times(1)).markAsPublished(event.eventId());
+        assertTrue(outboxEventRepository.findPublishedAtByEventId(eventId).isEmpty());
+
+        // Now, call the relay again to attempt republishing
+        relay.publishNextPendingEvent();
+        assertFalse(outboxEventRepository.findPublishedAtByEventId(eventId).isEmpty());
+
+        // Verify that the publish method was called again due to the previous failure
+        verify(publisher, times(2)).publish(any(OrderCreated.class));
+
+        verify(listener, timeout(10_000).times(2))
+                .onOrderCreated(argThat(record ->
+                        record.value().eventId().equals(event.eventId())
+                ));
+
+        await()
+                .atMost(10, TimeUnit.SECONDS)
+                .untilAsserted(() -> {
+                    Long processedEventRows = jdbcTemplate.queryForObject(
+                            """
+                            SELECT COUNT(*)
+                            FROM processed_event
+                            WHERE event_id = ?
+                            """,
+                            Long.class,
+                            eventId
+                    );
+
+                    Long projectionRows = jdbcTemplate.queryForObject(
+                            """
+                            SELECT COUNT(*)
+                            FROM order_projection
+                            WHERE event_id = ?
+                            """,
+                            Long.class,
+                            eventId
+                    );
+
+                    assertThat(processedEventRows).isEqualTo(1L);
+                    assertThat(projectionRows).isEqualTo(1L);
+                });
     }
 }

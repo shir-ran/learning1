@@ -11,9 +11,11 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       properties:
+        max.block.ms: 3000
+        request.timeout.ms: 3000
         enable.idempotence: true
         max.in.flight.requests.per.connection: 5
-        delivery.timeout.ms: 120000
+        delivery.timeout.ms: 100000
     listener:
       concurrency: 3
     consumer:
@@ -30,3 +32,6 @@ management:
       exposure:
         include: health,info,metrics
 
+outbox:
+  relay:
+    enabled: true
