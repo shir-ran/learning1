@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -70,6 +71,17 @@ public class OutboxEventRepository {
         }, eventId);
     }
 
+    public boolean isEventPublished(UUID eventId) {
+        String sql = "SELECT published_at FROM outbox_event WHERE event_id = ?";
+        return jdbcTemplate.query(sql, rs -> {
+            if (rs.next()) {
+                return rs.getTimestamp("published_at") != null;
+            } else {
+                return false;
+            }
+        }, eventId);
+    }
+
     public Optional<PendingOutboxEvent> lockNextPending(){
         String sql = "SELECT event_id, payload::text AS payload FROM outbox_event WHERE published_at IS NULL AND event_type = 'OrderCreated' ORDER BY created_at, event_id LIMIT 1 FOR UPDATE SKIP LOCKED";
         return jdbcTemplate.query(sql, rs -> {
@@ -80,6 +92,22 @@ public class OutboxEventRepository {
                 ));
             } else {
                 return Optional.empty();
+            }
+        });
+
+    }
+
+    public OutboxBacklog readBacklog(){
+        String sql = "SELECT COUNT(*) AS pending_count, MIN(created_at) AS oldest_pending_at, COALESCE(EXTRACT(EPOCH FROM (statement_timestamp() - MIN(created_at))),0)::double precision AS oldest_pending_seconds FROM outbox_event WHERE published_at IS NULL AND event_type = 'OrderCreated'";
+        return jdbcTemplate.query(sql, rs -> {
+            if (rs.next()) {
+                long pendingCount = rs.getLong("pending_count");
+                double oldestPendingSeconds = rs.getDouble("oldest_pending_seconds");
+                Timestamp oldestPendingAtTimestamp = rs.getTimestamp("oldest_pending_at");
+                Instant oldestPendingAt = oldestPendingAtTimestamp != null ? oldestPendingAtTimestamp.toInstant() : null;
+                return new OutboxBacklog(pendingCount, oldestPendingAt, oldestPendingSeconds);
+            } else {
+                return new OutboxBacklog(0, null, 0);
             }
         });
 

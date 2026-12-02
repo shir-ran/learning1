@@ -19,3 +19,4 @@ Start with [`lessons/01-first-event.md`](lessons/01-first-event.md).
 11. [`Kafka consumer groups, rebalancing, and lag`](lessons/11-consumer-groups-rebalancing-and-lag.md)
 12. [`Transactional outbox: atomic database write`](lessons/12-transactional-outbox-atomic-write.md)
 13. [`Publishing the transactional outbox`](lessons/13-transactional-outbox-relay.md)
+14. [`Outbox observability`](lessons/14-outbox-observability.md)

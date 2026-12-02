@@ -114,7 +114,7 @@ Set-Location 'C:\Users\shirr\Documents\ChatGPT\AWSAndKafka'
 Invoke-RestMethod http://localhost:8080/actuator/health
 
 $body = @{
-    customerId  = 'outbox-smoke'
+    customerId  = 'outbox-smoke2'
     totalAmount = 49.90
 } | ConvertTo-Json
 
