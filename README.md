@@ -20,3 +20,6 @@ Start with [`lessons/01-first-event.md`](lessons/01-first-event.md).
 12. [`Transactional outbox: atomic database write`](lessons/12-transactional-outbox-atomic-write.md)
 13. [`Publishing the transactional outbox`](lessons/13-transactional-outbox-relay.md)
 14. [`Outbox observability`](lessons/14-outbox-observability.md)
+15. [`CI and repeatable AWS deployment`](lessons/15-ci-and-aws-deployment.md)
+16. [`Portfolio and interview prep`](lessons/16-portfolio-and-interviews.md)
+
