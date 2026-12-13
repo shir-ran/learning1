@@ -22,3 +22,6 @@ jobs:
 
       - name: Run tests and package the app
         run: mvn --batch-mode clean verify
+
+      - name: Build Docker image
+        run: docker build --tag "order-service:${GITHUB_SHA}" .
