@@ -9,7 +9,14 @@ public record OrderCreated(
         UUID orderId,
         String customerId,
         BigDecimal totalAmount,
-        Instant occurredAt
+        Instant occurredAt,
+        String currency
 ) {
+
+    public OrderCreated(UUID eventId, UUID orderId, String customerId,
+                        BigDecimal totalAmount, Instant occurredAt) {
+        this(eventId, orderId, customerId, totalAmount, occurredAt, null);
+    }
+
 }
 

@@ -8,7 +8,8 @@ import java.math.BigDecimal;
 
 public record CreateOrderRequest(
         @NotBlank String customerId,
-        @NotNull @DecimalMin("0.01") BigDecimal totalAmount
+        @NotNull @DecimalMin("0.01") BigDecimal totalAmount,
+        String currency
 ) {
 }
 
