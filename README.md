@@ -22,5 +22,6 @@ Start with [`lessons/01-first-event.md`](lessons/01-first-event.md).
 14. [`Outbox observability`](lessons/14-outbox-observability.md)
 15. [`CI and repeatable AWS deployment`](lessons/15-ci-and-aws-deployment.md)
 16. [`Kafka schema evolution`](lessons/16-kafka-schema-evolution.md)
+17. [`Kafka replay and retention`](lessons/17-kafka-replay-and-retention.md)
 
 
