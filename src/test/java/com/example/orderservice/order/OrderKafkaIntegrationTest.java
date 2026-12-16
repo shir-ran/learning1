@@ -42,7 +42,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @Testcontainers
 @AutoConfigureMockMvc
-@SpringBootTest(properties = "spring.kafka.listener.concurrency=1")
+@SpringBootTest(properties = {
+        "spring.kafka.listener.concurrency=1",
+        "outbox.relay.enabled=false"
+})
 @ActiveProfiles("database")
 class OrderKafkaIntegrationTest {
 
@@ -470,7 +473,8 @@ class OrderKafkaIntegrationTest {
         var result = orderCommandService.create(
                 new CreateOrderRequest(
                         "outbox-customer",
-                        new BigDecimal("79.90")
+                        new BigDecimal("79.90"),
+                        null
                 )
         );
 
@@ -539,7 +543,8 @@ class OrderKafkaIntegrationTest {
                 orderCommandService.create(
                         new CreateOrderRequest(
                                 customerId,
-                                new BigDecimal("59.90")
+                                new BigDecimal("59.90"),
+                                "USD"
                         )
                 )
         )
@@ -618,6 +623,34 @@ class OrderKafkaIntegrationTest {
 
         verify(publisher, never())
                 .publish(any(OrderCreated.class));
+    }
+
+    @Test
+    void persistsRequestCurrencyInOutboxPayload() throws Exception {
+        var response = mockMvc.perform(post("/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "customerId": "currency-outbox-customer",
+                                  "totalAmount": 79.90,
+                                  "currency": "USD"
+                                }
+                                """))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.eventId").isString())
+                .andReturn().getResponse();
+
+        UUID eventId = UUID.fromString(
+                objectMapper.readTree(response.getContentAsString()).get("eventId").asText());
+
+        // check for currency for the outbox_event row
+        String currency = jdbcTemplate.queryForObject("""
+                SELECT payload ->> 'currency'
+                FROM outbox_event
+                WHERE event_id = ?
+                """, String.class, eventId);
+
+        assertThat(currency).isEqualTo("USD");
     }
 
     @Test

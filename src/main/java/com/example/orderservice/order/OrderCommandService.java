@@ -25,7 +25,8 @@ public class OrderCommandService {
                 orderId,
                 request.customerId(),
                 request.totalAmount(),
-                occurredAt
+                occurredAt,
+                request.currency()
         );
 
         // Insert into the customer_order table
